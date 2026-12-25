@@ -6,6 +6,7 @@
   const DEFAULT_TARIFF = 3.24;
   const MAX_READING = 999999;
   const MAX_TARIFF = 1000;
+  const HIGH_USAGE_THRESHOLD = 25;
 
   const INITIAL_READINGS = [
     { date: '2026-05-30', reading: 723, initialUsage: 8, tariff: 3.24 },
@@ -19,18 +20,33 @@
 
   let readings = [];
   let currentTariff = DEFAULT_TARIFF;
-  let snackbarTimer = null;
-  let undoCallback = null;
+  let editingOriginalDate = null; // null when adding new, ISO date string when editing
+  let lastSavedValue = null;
+
+  let chartRangeMode = '12'; // '12' or 'all'
+  let chartWindowEndOffset = 0; // 0 = latest 12 items, >0 = stepped back into history
   let chartBars = [];
   let selectedBarIndex = -1;
-  let activeSheetEntry = null;
 
+  let activeSheetEntry = null;
+  let dialogConfirmCallback = null;
+  let snackbarTimer = null;
+  let undoCallback = null;
+
+  // Top bar & Navigation
   const elTopAppBar = document.getElementById('topAppBar');
+  const elBtnNotify = document.getElementById('btnNotify');
+  const elIconBell = document.getElementById('iconBell');
+  const elBtnMenu = document.getElementById('btnMenu');
   const elNavEntryBtn = document.getElementById('navEntryBtn');
   const elNavOverviewBtn = document.getElementById('navOverviewBtn');
   const elPanelEntry = document.getElementById('panelEntry');
   const elPanelOverview = document.getElementById('panelOverview');
 
+  // Entry form & Edit Mode
+  const elEditBanner = document.getElementById('editBanner');
+  const elEditBannerLabel = document.getElementById('editBannerLabel');
+  const elBtnCancelEdit = document.getElementById('btnCancelEdit');
   const elDueChip = document.getElementById('dueChip');
   const elDueChipText = document.getElementById('dueChipText');
   const elEntryLastReading = document.getElementById('entryLastReading');
@@ -42,25 +58,68 @@
   const elInputDate = document.getElementById('inputDate');
   const elInputReading = document.getElementById('inputReading');
   const elCalcPreview = document.getElementById('calcPreview');
+  const elBtnSubmitReading = document.getElementById('btnSubmitReading');
 
+  // Post-save Summary Card
+  const elSavedSummaryCard = document.getElementById('savedSummaryCard');
+  const elSavedCardTitle = document.getElementById('savedCardTitle');
+  const elBtnDismissSaved = document.getElementById('btnDismissSaved');
+  const elSavedMetricReading = document.getElementById('savedMetricReading');
+  const elSavedMetricUsage = document.getElementById('savedMetricUsage');
+  const elSavedMetricCost = document.getElementById('savedMetricCost');
+  const elBtnCopyReading = document.getElementById('btnCopyReading');
+  const elBtnCopyReadingText = document.getElementById('btnCopyReadingText');
+
+  // Overview, Chart & Tariff
   const elHistoryList = document.getElementById('historyList');
   const elEmptyState = document.getElementById('emptyState');
+  const elChartPager = document.getElementById('chartPager');
+  const elBtnChartPrev = document.getElementById('btnChartPrev');
+  const elBtnChartNext = document.getElementById('btnChartNext');
+  const elBtnRange12 = document.getElementById('btnRange12');
+  const elBtnRangeAll = document.getElementById('btnRangeAll');
+  const elCanvas = document.getElementById('consumptionChart');
   const elInputTariff = document.getElementById('inputTariff');
   const elBtnSaveTariff = document.getElementById('btnSaveTariff');
-  const elBtnNotify = document.getElementById('btnNotify');
-  const elIconBell = document.getElementById('iconBell');
-  const elCanvas = document.getElementById('consumptionChart');
 
+  // Bottom Sheets
   const elSheetBackdrop = document.getElementById('sheetBackdrop');
   const elEntrySheet = document.getElementById('entrySheet');
   const elSheetTitle = document.getElementById('sheetTitle');
   const elSheetSubtitle = document.getElementById('sheetSubtitle');
+  const elBtnSheetCopy = document.getElementById('btnSheetCopy');
   const elBtnSheetEdit = document.getElementById('btnSheetEdit');
   const elBtnSheetDelete = document.getElementById('btnSheetDelete');
+
+  const elReminderSheet = document.getElementById('reminderSheet');
+  const elBtnEnableBrowserNotif = document.getElementById('btnEnableBrowserNotif');
+  const elBrowserNotifLabel = document.getElementById('browserNotifLabel');
+  const elBtnDownloadIcs = document.getElementById('btnDownloadIcs');
+
+  const elMenuSheet = document.getElementById('menuSheet');
+  const elBtnExportJson = document.getElementById('btnExportJson');
+  const elBtnImportJson = document.getElementById('btnImportJson');
+  const elBtnExportCsv = document.getElementById('btnExportCsv');
+  const elBtnClearAllData = document.getElementById('btnClearAllData');
+  const elFileImportInput = document.getElementById('fileImportInput');
+
+  // Modal Dialog & Snackbar
+  const elDialogBackdrop = document.getElementById('dialogBackdrop');
+  const elDialogTitle = document.getElementById('dialogTitle');
+  const elDialogBody = document.getElementById('dialogBody');
+  const elBtnDialogCancel = document.getElementById('btnDialogCancel');
+  const elBtnDialogConfirm = document.getElementById('btnDialogConfirm');
 
   const elSnackbar = document.getElementById('snackbar');
   const elSnackbarText = document.getElementById('snackbarText');
   const elSnackbarAction = document.getElementById('snackbarAction');
+
+  function getTodayIso() {
+    const now = new Date();
+    return now.getFullYear() + '-' +
+      String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+  }
 
   function haptic(ms) {
     try {
@@ -68,18 +127,18 @@
     } catch (err) {}
   }
 
-  // Dynamic M3 Top App Bar scroll tonal elevation
+  // Dynamic M3 Top App Bar scroll elevation
   window.addEventListener('scroll', () => {
     elTopAppBar.classList.toggle('scrolled', window.scrollY > 4);
   }, { passive: true });
 
-  // Hide Bottom Navigation Bar when mobile virtual keyboard opens
+  // Mobile virtual keyboard ergonomic handling
   function setupKeyboardHandling() {
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
     if (!isTouch) return;
 
     document.addEventListener('focusin', (e) => {
-      if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'date') {
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'date' && e.target.type !== 'file') {
         document.body.classList.add('keyboard-open');
       }
     });
@@ -87,7 +146,7 @@
     document.addEventListener('focusout', () => {
       setTimeout(() => {
         const active = document.activeElement;
-        if (!active || active.tagName !== 'INPUT' || active.type === 'date') {
+        if (!active || active.tagName !== 'INPUT' || active.type === 'date' || active.type === 'file') {
           document.body.classList.remove('keyboard-open');
         }
       }, 100);
@@ -123,10 +182,9 @@
 
   function setBellState(enabled) {
     elBtnNotify.classList.toggle('active', enabled);
-    elBtnNotify.setAttribute(
-      'aria-label',
-      enabled ? 'Atgādinājuma paziņojumi ieslēgti' : 'Ieslēgt atgādinājuma paziņojumus'
-    );
+    elBrowserNotifLabel.textContent = enabled
+      ? 'Pārlūka paziņojumi ir ieslēgti ✓'
+      : 'Ieslēgt pārlūka paziņojumus';
     const path = elIconBell.querySelector('path');
     if (enabled) {
       path.setAttribute('d', 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z');
@@ -141,6 +199,33 @@
         reg.update().catch(() => {});
       }).catch(() => {});
     }
+  }
+
+  function sanitizeReadingsArray(parsed) {
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter((item) =>
+        item &&
+        typeof item.date === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+        typeof item.reading === 'number' &&
+        Number.isFinite(item.reading) &&
+        item.reading >= 0 &&
+        item.reading <= MAX_READING
+      )
+      .map((item) => {
+        const clean = {
+          date: item.date,
+          reading: Math.round(item.reading),
+          tariff: (typeof item.tariff === 'number' && Number.isFinite(item.tariff) && item.tariff >= 0 && item.tariff <= MAX_TARIFF)
+            ? item.tariff
+            : currentTariff
+        };
+        if (typeof item.initialUsage === 'number' && Number.isFinite(item.initialUsage) && item.initialUsage >= 0 && item.initialUsage <= MAX_READING) {
+          clean.initialUsage = Math.round(item.initialUsage);
+        }
+        return clean;
+      });
   }
 
   function loadData() {
@@ -158,32 +243,11 @@
 
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          readings = parsed
-            .filter((item) =>
-              item &&
-              typeof item.date === 'string' &&
-              /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
-              typeof item.reading === 'number' &&
-              Number.isFinite(item.reading) &&
-              item.reading >= 0 &&
-              item.reading <= MAX_READING
-            )
-            .map((item) => {
-              const clean = {
-                date: item.date,
-                reading: Math.round(item.reading),
-                tariff: (typeof item.tariff === 'number' && Number.isFinite(item.tariff) && item.tariff >= 0 && item.tariff <= MAX_TARIFF)
-                  ? item.tariff
-                  : currentTariff
-              };
-              if (typeof item.initialUsage === 'number' && Number.isFinite(item.initialUsage) && item.initialUsage >= 0 && item.initialUsage <= MAX_READING) {
-                clean.initialUsage = Math.round(item.initialUsage);
-              }
-              return clean;
-            });
+      if (raw !== null) {
+        const cleaned = sanitizeReadingsArray(JSON.parse(raw));
+        if (cleaned !== null) {
+          // Respect intentionally empty array [] without resurrecting demo readings
+          readings = cleaned;
           sortReadings();
           return;
         }
@@ -229,7 +293,6 @@
     elDateDisplayValue.textContent = formatDateLV(elInputDate.value);
   }
 
-  // Open native picker smoothly when clicking date wrapper
   elDateFieldWrap.addEventListener('click', (e) => {
     if (e.target !== elInputDate && typeof elInputDate.showPicker === 'function') {
       try {
@@ -238,6 +301,36 @@
     }
   });
 
+  // Clipboard helper with fallback
+  function copyTextToClipboard(text, successMsg) {
+    const val = String(text);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(val).then(() => {
+        haptic(10);
+        showSnackbar(successMsg || ('Nokopēts: ' + val));
+      }).catch(() => fallbackCopy(val, successMsg));
+    } else {
+      fallbackCopy(val, successMsg);
+    }
+  }
+
+  function fallbackCopy(val, successMsg) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', '');
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      haptic(10);
+      showSnackbar(successMsg || ('Nokopēts: ' + val));
+    } catch (err) {
+      showSnackbar('Neizdevās nokopēt rādījumu.');
+    }
+  }
+
+  // Snackbar
   function showSnackbar(message, actionLabel, onAction) {
     elSnackbarText.textContent = message;
     if (actionLabel && typeof onAction === 'function') {
@@ -253,7 +346,7 @@
     snackbarTimer = setTimeout(() => {
       elSnackbar.classList.remove('show');
       undoCallback = null;
-    }, actionLabel ? 4800 : 2800);
+    }, actionLabel ? 5000 : 2800);
   }
 
   elSnackbarAction.addEventListener('click', () => {
@@ -266,6 +359,68 @@
       fn();
     }
   });
+
+  // Modal Confirmation Dialog
+  function openConfirmDialog(title, body, confirmLabel, onConfirm) {
+    elDialogTitle.textContent = title;
+    elDialogBody.textContent = body;
+    elBtnDialogConfirm.textContent = confirmLabel || 'Apstiprināt';
+    dialogConfirmCallback = onConfirm;
+    elDialogBackdrop.hidden = false;
+  }
+
+  function closeConfirmDialog() {
+    elDialogBackdrop.hidden = true;
+    dialogConfirmCallback = null;
+  }
+
+  elBtnDialogCancel.addEventListener('click', closeConfirmDialog);
+  elDialogBackdrop.addEventListener('click', (e) => {
+    if (e.target === elDialogBackdrop) closeConfirmDialog();
+  });
+
+  elBtnDialogConfirm.addEventListener('click', () => {
+    const fn = dialogConfirmCallback;
+    closeConfirmDialog();
+    if (typeof fn === 'function') fn();
+  });
+
+  // Edit Mode Management
+  function enterEditMode(entry) {
+    editingOriginalDate = entry.date;
+    elEditBanner.hidden = false;
+    elEditBannerLabel.textContent = 'Labojat ierakstu (' + formatDateLV(entry.date) + ')';
+    elBtnSubmitReading.textContent = 'Saglabāt izmaiņas';
+    elSavedSummaryCard.hidden = true;
+    switchView('entry');
+    elInputDate.value = entry.date;
+    elInputReading.value = String(entry.reading);
+    updatePreview();
+    elInputReading.focus();
+  }
+
+  function exitEditMode(resetDate) {
+    editingOriginalDate = null;
+    elEditBanner.hidden = true;
+    elBtnSubmitReading.textContent = 'Saglabāt rādījumu';
+    elInputReading.value = '';
+    if (resetDate) {
+      elInputDate.value = getTodayIso();
+    }
+    updatePreview();
+  }
+
+  elBtnCancelEdit.addEventListener('click', () => {
+    haptic(8);
+    exitEditMode(true);
+    showSnackbar('Labošana atcelta');
+  });
+
+  // Readings excluding the one currently being edited (for accurate diff & validation!)
+  function getBaselineReadings() {
+    if (!editingOriginalDate) return readings;
+    return readings.filter((r) => r.date !== editingOriginalDate);
+  }
 
   function getComputedReadings() {
     return readings.map((item, idx) => {
@@ -298,6 +453,16 @@
     elCalcPreview.textContent = message || '';
   }
 
+  function getActiveTariffForDate(dateVal) {
+    if (editingOriginalDate) {
+      const orig = readings.find((r) => r.date === editingOriginalDate);
+      if (orig && typeof orig.tariff === 'number') return orig.tariff;
+    }
+    const existing = readings.find((r) => r.date === dateVal);
+    if (existing && typeof existing.tariff === 'number') return existing.tariff;
+    return currentTariff;
+  }
+
   function updatePreview() {
     syncDateDisplay();
     const dateVal = elInputDate.value;
@@ -319,63 +484,120 @@
       return;
     }
 
-    const sortedPrev = readings.filter((r) => r.date < dateVal);
-    if (sortedPrev.length === 0) {
-      setFieldError(false, 'Pirmais rādījums: ' + readingVal + ' m³ (tarifs ' + currentTariff.toFixed(2) + ' €)');
+    const pool = getBaselineReadings();
+    const sortedPrev = pool.filter((r) => r.date < dateVal);
+    const sortedNext = pool.filter((r) => r.date > dateVal);
+    const activeTariff = getActiveTariffForDate(dateVal);
+
+    if (sortedPrev.length > 0) {
+      const prev = sortedPrev[sortedPrev.length - 1];
+      const diff = readingVal - prev.reading;
+      if (diff < 0) {
+        setFieldError(true, 'Mazāks par iepriekšējo rādījumu (' + prev.reading + ' m³)');
+        return;
+      }
+      if (sortedNext.length > 0 && readingVal > sortedNext[0].reading) {
+        setFieldError(true, 'Lielāks par nākamo fiksēto rādījumu (' + sortedNext[0].reading + ' m³)');
+        return;
+      }
+      const cost = diff * activeTariff;
+      setFieldError(false, 'Patēriņš: ' + diff + ' m³ × ' + activeTariff.toFixed(2) + ' € = ' + cost.toFixed(2) + ' €');
       return;
     }
 
-    const last = sortedPrev[sortedPrev.length - 1];
-    const diff = readingVal - last.reading;
-    if (diff < 0) {
-      setFieldError(true, 'Mazāks par iepriekšējo rādījumu (' + last.reading + ' m³)');
+    if (sortedNext.length > 0 && readingVal > sortedNext[0].reading) {
+      setFieldError(true, 'Lielāks par nākamo fiksēto rādījumu (' + sortedNext[0].reading + ' m³)');
       return;
     }
 
-    const existing = readings.find((r) => r.date === dateVal);
-    const activeTariff = existing && typeof existing.tariff === 'number' ? existing.tariff : currentTariff;
-    const cost = diff * activeTariff;
-    setFieldError(false, 'Patēriņš: ' + diff + ' m³ × ' + activeTariff.toFixed(2) + ' € = ' + cost.toFixed(2) + ' €');
+    setFieldError(false, 'Pirmais rādījums: ' + readingVal + ' m³ (tarifs ' + activeTariff.toFixed(2) + ' €)');
   }
 
-  // Modal Bottom Sheet logic for History items
+  // Post-save summary card display
+  function showPostSaveCard(savedDate, isUpdate) {
+    const computed = getComputedReadings();
+    const entry = computed.find((c) => c.date === savedDate);
+    if (!entry) return;
+
+    lastSavedValue = entry.reading;
+    elSavedCardTitle.textContent = isUpdate
+      ? ('Atjaunināts (' + formatDateLV(entry.date) + ')')
+      : ('Saglabāts (' + formatDateLV(entry.date) + ')');
+    elSavedMetricReading.textContent = entry.reading + ' m³';
+    elSavedMetricUsage.textContent = entry.usage !== null ? (entry.usage + ' m³') : '—';
+    elSavedMetricCost.textContent = entry.cost !== null ? (entry.cost.toFixed(2) + ' €') : '—';
+    elBtnCopyReadingText.textContent = 'Kopēt rādījumu (' + entry.reading + ')';
+    elSavedSummaryCard.hidden = false;
+  }
+
+  elBtnDismissSaved.addEventListener('click', () => {
+    elSavedSummaryCard.hidden = true;
+  });
+
+  elBtnCopyReading.addEventListener('click', () => {
+    if (lastSavedValue !== null) {
+      copyTextToClipboard(lastSavedValue, 'Rādījums ' + lastSavedValue + ' nokopēts starpliktuvē');
+    }
+  });
+
+  // Bottom Sheets open/close helpers
+  function closeAllSheets() {
+    elSheetBackdrop.hidden = true;
+    elEntrySheet.hidden = true;
+    elReminderSheet.hidden = true;
+    elMenuSheet.hidden = true;
+    activeSheetEntry = null;
+  }
+
+  function openSheet(sheetEl) {
+    elEntrySheet.hidden = true;
+    elReminderSheet.hidden = true;
+    elMenuSheet.hidden = true;
+    elSheetBackdrop.hidden = false;
+    sheetEl.hidden = false;
+    haptic(8);
+  }
+
+  elSheetBackdrop.addEventListener('click', closeAllSheets);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (!elDialogBackdrop.hidden) closeConfirmDialog();
+      else closeAllSheets();
+    }
+  });
+
+  // 1. Entry actions sheet
   function openEntrySheet(entry) {
     activeSheetEntry = entry;
     elSheetTitle.textContent = formatDateLV(entry.date) + ' • ' + entry.reading + ' m³';
     const usagePart = entry.usage !== null ? ('Patēriņš: ' + entry.usage + ' m³ • ') : '';
     elSheetSubtitle.textContent = usagePart + 'Tarifs: ' + entry.tariff.toFixed(2) + ' €';
-    elSheetBackdrop.hidden = false;
-    elEntrySheet.hidden = false;
-    haptic(8);
+    openSheet(elEntrySheet);
   }
 
-  function closeEntrySheet() {
-    elSheetBackdrop.hidden = true;
-    elEntrySheet.hidden = true;
-    activeSheetEntry = null;
-  }
-
-  elSheetBackdrop.addEventListener('click', closeEntrySheet);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !elEntrySheet.hidden) closeEntrySheet();
+  elBtnSheetCopy.addEventListener('click', () => {
+    if (!activeSheetEntry) return;
+    const val = activeSheetEntry.reading;
+    closeAllSheets();
+    copyTextToClipboard(val, 'Rādījums ' + val + ' nokopēts');
   });
 
   elBtnSheetEdit.addEventListener('click', () => {
     if (!activeSheetEntry) return;
     const entry = activeSheetEntry;
-    closeEntrySheet();
-    switchView('entry');
-    elInputDate.value = entry.date;
-    elInputReading.value = String(entry.reading);
-    updatePreview();
-    elInputReading.focus();
+    closeAllSheets();
+    enterEditMode(entry);
   });
 
   elBtnSheetDelete.addEventListener('click', () => {
     if (!activeSheetEntry) return;
     const backup = activeSheetEntry.raw;
     const delDate = activeSheetEntry.date;
-    closeEntrySheet();
+    closeAllSheets();
+
+    if (editingOriginalDate === delDate) {
+      exitEditMode(true);
+    }
 
     const idx = readings.findIndex((r) => r.date === delDate);
     if (idx === -1) return;
@@ -393,14 +615,182 @@
     });
   });
 
+  // 2. Reminder sheet (Bell button)
+  elBtnNotify.addEventListener('click', () => {
+    openSheet(elReminderSheet);
+  });
+
+  elBtnEnableBrowserNotif.addEventListener('click', () => {
+    closeAllSheets();
+    if (!('Notification' in window)) {
+      showSnackbar('Šī pārlūkprogramma neatbalsta paziņojumus. Izmantojiet kalendāra opciju.');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      showSnackbar('Pārlūka paziņojumi jau ir ieslēgti');
+      return;
+    }
+    Notification.requestPermission().then((perm) => {
+      if (perm === 'granted') {
+        setBellState(true);
+        haptic(10);
+        showSnackbar('Pārlūka paziņojumi ieslēgti');
+      } else {
+        showSnackbar('Atļauja paziņojumiem tika liegta.');
+      }
+    });
+  });
+
+  elBtnDownloadIcs.addEventListener('click', () => {
+    closeAllSheets();
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Udens Uzskaite//LV',
+      'BEGIN:VEVENT',
+      'UID:udens-uzskaite-27@local',
+      'DTSTART:' + y + m + '27T090000',
+      'RRULE:FREQ=MONTHLY;BYMONTHDAY=27',
+      'SUMMARY:Nodot ūdens skaitītāja rādījumu',
+      'DESCRIPTION:Fiksēt aukstā ūdens patēriņu (m3) lietotnē Ūdens Uzskaite.',
+      'BEGIN:VALARM',
+      'TRIGGER:-PT0M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Nodot ūdens skaitītāja rādījumu',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+    triggerDownload(ics, 'text/calendar;charset=utf-8;', 'udens_atgadinajums_27.ics');
+    showSnackbar('Kalendāra fails lejupielādēts');
+  });
+
+  // 3. Menu / Backup sheet
+  elBtnMenu.addEventListener('click', () => {
+    openSheet(elMenuSheet);
+  });
+
+  function triggerDownload(content, mimeType, filename) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  elBtnExportJson.addEventListener('click', () => {
+    closeAllSheets();
+    const payload = {
+      app: 'udens-uzskaite',
+      version: 2,
+      exportedAt: getTodayIso(),
+      currentTariff,
+      readings
+    };
+    triggerDownload(JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;', 'udens_dubljums_' + getTodayIso() + '.json');
+    showSnackbar('Dublējums (.json) saglabāts');
+  });
+
+  elBtnImportJson.addEventListener('click', () => {
+    closeAllSheets();
+    elFileImportInput.value = '';
+    elFileImportInput.click();
+  });
+
+  elFileImportInput.addEventListener('change', () => {
+    const file = elFileImportInput.files && elFileImportInput.files[0];
+    if (!file) return;
+    if (file.size > 1024 * 1024) {
+      showSnackbar('Fails ir pārāk liels.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const arr = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.readings) ? parsed.readings : null);
+        const cleaned = sanitizeReadingsArray(arr);
+        if (!cleaned || cleaned.length === 0) {
+          showSnackbar('Failā netika atrasti derīgi rādījumi.');
+          return;
+        }
+        if (parsed && typeof parsed.currentTariff === 'number' && Number.isFinite(parsed.currentTariff) && parsed.currentTariff >= 0 && parsed.currentTariff <= MAX_TARIFF) {
+          currentTariff = parsed.currentTariff;
+          saveTariff();
+        }
+        readings = cleaned;
+        sortReadings();
+        saveReadings();
+        exitEditMode(true);
+        chartWindowEndOffset = 0;
+        renderAll();
+        haptic(12);
+        showSnackbar('Atjaunoti ' + readings.length + ' rādījumi');
+      } catch (err) {
+        showSnackbar('Neizdevās nolasīt JSON failu.');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  elBtnExportCsv.addEventListener('click', () => {
+    closeAllSheets();
+    const computed = getComputedReadings();
+    const header = 'Datums;Rādījums (m3);Patēriņš (m3);Tarifs (EUR);Summa (EUR)';
+    const rows = computed.map((c) => [
+      formatDateLV(c.date),
+      c.reading,
+      c.usage !== null ? c.usage : '',
+      c.tariff.toFixed(2).replace('.', ','),
+      c.cost !== null ? c.cost.toFixed(2).replace('.', ',') : ''
+    ].join(';'));
+    const csvContent = '\uFEFF' + [header].concat(rows).join('\r\n');
+    triggerDownload(csvContent, 'text/csv;charset=utf-8;', 'udens_uzskaite_' + getTodayIso() + '.csv');
+    showSnackbar('CSV tabula lejupielādēta');
+  });
+
+  elBtnClearAllData.addEventListener('click', () => {
+    closeAllSheets();
+    openConfirmDialog(
+      'Notīrīt visus datus?',
+      'Visi saglabātie skaitītāja rādījumi tiks dzēsti no šīs ierīces.',
+      'Dzēst visu',
+      () => {
+        const backup = readings.map((r) => ({ ...r }));
+        readings = [];
+        saveReadings();
+        exitEditMode(true);
+        elSavedSummaryCard.hidden = true;
+        renderAll();
+        haptic(15);
+        showSnackbar('Visi dati notīrīti', 'Atcelt', () => {
+          readings = backup;
+          sortReadings();
+          saveReadings();
+          renderAll();
+          showSnackbar('Dati atjaunoti');
+        });
+      }
+    );
+  });
+
+  // Render list
   function renderList(computed) {
     elInputTariff.value = currentTariff.toFixed(2);
 
-    if (computed.length === 0) {
+    const pool = getBaselineReadings();
+    if (pool.length === 0) {
       elEntryLastReading.textContent = 'Nav datu';
       elEntryLastDate.textContent = '—';
     } else {
-      const last = computed[computed.length - 1];
+      const last = pool[pool.length - 1];
       elEntryLastReading.textContent = last.reading + ' m³';
       elEntryLastDate.textContent = formatDateLV(last.date);
     }
@@ -459,7 +849,37 @@
     });
   }
 
-  // Draw rounded rect helper on Canvas (zero inline styles needed for tooltip!)
+  // Chart range controls (12 months vs All + pager)
+  function setChartRange(mode) {
+    chartRangeMode = mode;
+    chartWindowEndOffset = 0;
+    selectedBarIndex = -1;
+    const is12 = mode === '12';
+    elBtnRange12.classList.toggle('active', is12);
+    elBtnRange12.setAttribute('aria-pressed', String(is12));
+    elBtnRangeAll.classList.toggle('active', !is12);
+    elBtnRangeAll.setAttribute('aria-pressed', String(!is12));
+    haptic(6);
+    renderChart(getComputedReadings());
+  }
+
+  elBtnRange12.addEventListener('click', () => setChartRange('12'));
+  elBtnRangeAll.addEventListener('click', () => setChartRange('all'));
+
+  elBtnChartPrev.addEventListener('click', () => {
+    chartWindowEndOffset += 6;
+    selectedBarIndex = -1;
+    haptic(6);
+    renderChart(getComputedReadings());
+  });
+
+  elBtnChartNext.addEventListener('click', () => {
+    chartWindowEndOffset = Math.max(0, chartWindowEndOffset - 6);
+    selectedBarIndex = -1;
+    haptic(6);
+    renderChart(getComputedReadings());
+  });
+
   function fillRoundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -499,7 +919,27 @@
     const colorInvText = styles.getPropertyValue('--md-sys-color-inverse-on-surface').trim() || '#f0f0f4';
 
     chartBars = [];
-    const dataPoints = computed.filter((c) => c.usage !== null && c.usage >= 0);
+    const allValid = computed.filter((c) => c.usage !== null && c.usage >= 0);
+
+    // Update pager visibility for >12 months
+    if (chartRangeMode === '12' && allValid.length > 12) {
+      const maxOffset = allValid.length - 12;
+      if (chartWindowEndOffset > maxOffset) chartWindowEndOffset = maxOffset;
+      elChartPager.hidden = false;
+      elBtnChartPrev.disabled = chartWindowEndOffset >= maxOffset;
+      elBtnChartNext.disabled = chartWindowEndOffset <= 0;
+    } else {
+      chartWindowEndOffset = 0;
+      elChartPager.hidden = true;
+    }
+
+    let dataPoints = allValid;
+    if (chartRangeMode === '12' && allValid.length > 12) {
+      const endIdx = allValid.length - chartWindowEndOffset;
+      const startIdx = Math.max(0, endIdx - 12);
+      dataPoints = allValid.slice(startIdx, endIdx);
+    }
+
     if (dataPoints.length === 0) {
       ctx.fillStyle = colorMuted;
       ctx.font = '14px Roboto, sans-serif';
@@ -508,7 +948,7 @@
       return;
     }
 
-    const padTop = 36;
+    const padTop = 38;
     const padRight = 10;
     const padBottom = 34;
     const padLeft = 28;
@@ -533,8 +973,12 @@
       ctx.fillText(String(val), padLeft - 6, y + 4);
     }
 
-    const gap = Math.max(6, Math.min(18, chartW / dataPoints.length * 0.25));
-    const barW = Math.max(12, (chartW - gap * (dataPoints.length + 1)) / dataPoints.length);
+    const count = dataPoints.length;
+    const gap = Math.max(3, Math.min(18, (chartW / count) * 0.22));
+    const barW = Math.max(4, (chartW - gap * (count + 1)) / count);
+    // Auto-thin labels when displaying many months in "Visi" mode so labels never collide
+    const labelStep = Math.max(1, Math.ceil((count * 38) / chartW));
+    const showTopValues = count <= 16;
 
     dataPoints.forEach((d, i) => {
       const x = padLeft + gap + i * (barW + gap);
@@ -555,21 +999,25 @@
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = colorText;
-      ctx.font = '500 12px Roboto, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(String(d.usage), x + barW / 2, y - 6);
+      if (showTopValues) {
+        ctx.fillStyle = colorText;
+        ctx.font = '500 11px Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(d.usage), x + barW / 2, y - 6);
+      }
 
-      ctx.fillStyle = colorMuted;
-      ctx.font = '11px Roboto, sans-serif';
-      ctx.fillText(formatMonthShort(d.date), x + barW / 2, height - 12);
+      if (i % labelStep === 0 || i === count - 1) {
+        ctx.fillStyle = colorMuted;
+        ctx.font = '11px Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(formatMonthShort(d.date), x + barW / 2, height - 12);
+      }
     });
 
-    // Render crisp M3 canvas tooltip if a bar is tapped
     if (selectedBarIndex >= 0 && selectedBarIndex < chartBars.length) {
       const b = chartBars[selectedBarIndex];
       const d = b.data;
-      const line1 = formatDateLV(d.date);
+      const line1 = formatDateLV(d.date) + ' (rād. ' + d.reading + ')';
       const line2 = d.usage + ' m³ × ' + d.tariff.toFixed(2) + ' € = ' + (d.cost !== null ? d.cost.toFixed(2) : '—') + ' €';
 
       ctx.font = '500 12px Roboto, sans-serif';
@@ -577,7 +1025,7 @@
       const th = 40;
       let tx = b.x + b.w / 2 - tw / 2;
       tx = Math.max(4, Math.min(width - tw - 4, tx));
-      const ty = Math.max(2, b.y - th - 18);
+      const ty = Math.max(2, b.y - th - (showTopValues ? 18 : 6));
 
       ctx.fillStyle = colorInvBg;
       fillRoundRect(ctx, tx, ty, tw, th, 8);
@@ -605,6 +1053,10 @@
   });
 
   function checkReminder() {
+    if (editingOriginalDate) {
+      elDueChip.classList.remove('visible');
+      return;
+    }
     const now = new Date();
     const yearMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
     const hasThisMonth = readings.some((r) => r.date.startsWith(yearMonth));
@@ -630,11 +1082,93 @@
   }
 
   function renderAll() {
+    elInputDate.max = getTodayIso();
     const computed = getComputedReadings();
     renderList(computed);
     renderChart(computed);
     checkReminder();
     updatePreview();
+  }
+
+  // Final commit helper after all validations & confirmations pass
+  function commitReading(dateVal, readingVal) {
+    let isUpdate = false;
+
+    if (editingOriginalDate) {
+      const origIdx = readings.findIndex((r) => r.date === editingOriginalDate);
+      const preservedTariff = (origIdx !== -1 && typeof readings[origIdx].tariff === 'number')
+        ? readings[origIdx].tariff
+        : currentTariff;
+      const preservedInitial = (origIdx !== -1 && typeof readings[origIdx].initialUsage === 'number')
+        ? readings[origIdx].initialUsage
+        : undefined;
+
+      // Remove original record and any colliding record on target dateVal
+      readings = readings.filter((r) => r.date !== editingOriginalDate && r.date !== dateVal);
+      const updatedEntry = { date: dateVal, reading: readingVal, tariff: preservedTariff };
+      if (preservedInitial !== undefined) updatedEntry.initialUsage = preservedInitial;
+      readings.push(updatedEntry);
+      isUpdate = true;
+      editingOriginalDate = null;
+      elEditBanner.hidden = true;
+      elBtnSubmitReading.textContent = 'Saglabāt rādījumu';
+    } else {
+      const existingIdx = readings.findIndex((r) => r.date === dateVal);
+      if (existingIdx !== -1) {
+        readings[existingIdx].reading = readingVal;
+        isUpdate = true;
+      } else {
+        readings.push({ date: dateVal, reading: readingVal, tariff: currentTariff });
+      }
+    }
+
+    haptic(12);
+    sortReadings();
+    saveReadings();
+    elInputReading.value = '';
+    elInputReading.blur();
+    chartWindowEndOffset = 0;
+    renderAll();
+    showPostSaveCard(dateVal, isUpdate);
+  }
+
+  function checkUnusualUsageAndCommit(dateVal, readingVal) {
+    const pool = getBaselineReadings();
+    const sortedPrev = pool.filter((r) => r.date < dateVal);
+    if (sortedPrev.length > 0) {
+      const prev = sortedPrev[sortedPrev.length - 1];
+      const diff = readingVal - prev.reading;
+      const activeTariff = getActiveTariffForDate(dateVal);
+
+      // Compute average monthly usage for smart outlier detection
+      const computed = getComputedReadings().filter((c) => c.usage !== null && c.usage > 0);
+      const avg = computed.length >= 3
+        ? computed.reduce((s, c) => s + c.usage, 0) / computed.length
+        : 7;
+      const dynamicLimit = Math.max(HIGH_USAGE_THRESHOLD, Math.round(avg * 3.5));
+
+      if (diff === 0) {
+        openConfirmDialog(
+          'Patēriņš ir 0 m³',
+          'Rādījums (' + readingVal + ' m³) nav mainījies kopš ' + formatDateLV(prev.date) + '. Vai tiešām saglabāt?',
+          'Saglabāt',
+          () => commitReading(dateVal, readingVal)
+        );
+        return;
+      }
+
+      if (diff > dynamicLimit) {
+        openConfirmDialog(
+          'Neparasti liels patēriņš',
+          'Aprēķinātais patēriņš ir ' + diff + ' m³ (' + (diff * activeTariff).toFixed(2) + ' €). Pārliecinieties, vai rādījums ' + readingVal + ' nav ievadīts ar kļūdu.',
+          'Saglabāt ' + readingVal,
+          () => commitReading(dateVal, readingVal)
+        );
+        return;
+      }
+    }
+
+    commitReading(dateVal, readingVal);
   }
 
   elForm.addEventListener('submit', (e) => {
@@ -646,37 +1180,45 @@
       showSnackbar('Lūdzu, norādiet derīgu datumu.');
       return;
     }
+    if (dateVal > getTodayIso()) {
+      showSnackbar('Datums nevar būt nākotnē.');
+      return;
+    }
     if (!Number.isFinite(readingVal) || readingVal < 0 || readingVal > MAX_READING) {
       setFieldError(true, 'Ievadiet skaitli no 0 līdz ' + MAX_READING + ' m³');
       elInputReading.focus();
       return;
     }
 
-    const sortedPrev = readings.filter((r) => r.date < dateVal);
-    if (sortedPrev.length > 0) {
-      const last = sortedPrev[sortedPrev.length - 1];
-      if (readingVal < last.reading) {
-        setFieldError(true, 'Mazāks par iepriekšējo rādījumu (' + last.reading + ' m³)');
-        elInputReading.focus();
-        return;
-      }
+    const pool = getBaselineReadings();
+    const sortedPrev = pool.filter((r) => r.date < dateVal);
+    const sortedNext = pool.filter((r) => r.date > dateVal);
+
+    if (sortedPrev.length > 0 && readingVal < sortedPrev[sortedPrev.length - 1].reading) {
+      setFieldError(true, 'Mazāks par iepriekšējo rādījumu (' + sortedPrev[sortedPrev.length - 1].reading + ' m³)');
+      elInputReading.focus();
+      return;
     }
 
-    const existingIdx = readings.findIndex((r) => r.date === dateVal);
-    if (existingIdx !== -1) {
-      readings[existingIdx].reading = readingVal;
-      showSnackbar('Rādījums par ' + formatDateLV(dateVal) + ' atjaunināts');
-    } else {
-      readings.push({ date: dateVal, reading: readingVal, tariff: currentTariff });
-      showSnackbar('Rādījums saglabāts');
+    if (sortedNext.length > 0 && readingVal > sortedNext[0].reading) {
+      setFieldError(true, 'Lielāks par nākamo fiksēto rādījumu (' + sortedNext[0].reading + ' m³)');
+      elInputReading.focus();
+      return;
     }
 
-    haptic(12);
-    sortReadings();
-    saveReadings();
-    elInputReading.value = '';
-    elInputReading.blur();
-    renderAll();
+    // Prevent silent overwrite when date already has a reading (and isn't the record being edited)
+    const collision = pool.find((r) => r.date === dateVal);
+    if (collision) {
+      openConfirmDialog(
+        'Šajā datumā jau ir ieraksts',
+        'Datumā ' + formatDateLV(dateVal) + ' jau ir saglabāts rādījums ' + collision.reading + ' m³. Vai aizstāt to ar ' + readingVal + ' m³?',
+        'Aizstāt',
+        () => checkUnusualUsageAndCommit(dateVal, readingVal)
+      );
+      return;
+    }
+
+    checkUnusualUsageAndCommit(dateVal, readingVal);
   });
 
   elInputDate.addEventListener('input', updatePreview);
@@ -691,37 +1233,17 @@
     }
     currentTariff = val;
     saveTariff();
+    elInputTariff.blur();
     haptic(10);
     renderAll();
     showSnackbar('Jaunais tarifs ' + currentTariff.toFixed(2) + ' € saglabāts');
   });
 
-  elBtnNotify.addEventListener('click', () => {
-    if (!('Notification' in window)) {
-      showSnackbar('Pārlūkprogramma neatbalsta paziņojumus.');
-      return;
-    }
-    if (Notification.permission === 'granted') {
-      showSnackbar('Paziņojumi jau ir ieslēgti');
-      return;
-    }
-    Notification.requestPermission().then((perm) => {
-      if (perm === 'granted') {
-        setBellState(true);
-        haptic(10);
-        showSnackbar('Paziņojumi ieslēgti');
-      } else {
-        showSnackbar('Atļauja paziņojumiem tika liegta.');
-      }
-    });
-  });
-
   window.addEventListener('resize', () => renderChart(getComputedReadings()));
 
-  const today = new Date();
-  elInputDate.value = today.getFullYear() + '-' +
-    String(today.getMonth() + 1).padStart(2, '0') + '-' +
-    String(today.getDate()).padStart(2, '0');
+  const todayIso = getTodayIso();
+  elInputDate.max = todayIso;
+  elInputDate.value = todayIso;
   syncDateDisplay();
 
   if ('Notification' in window && Notification.permission === 'granted') {

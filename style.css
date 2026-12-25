@@ -81,6 +81,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   overscroll-behavior-y: contain;
 }
@@ -112,10 +116,10 @@ body.keyboard-open {
   outline-offset: 2px;
 }
 
-/* M3 Top App Bar - pure tonal scroll elevation, no hard border or sticker icon */
+/* M3 Top App Bar */
 .top-app-bar {
   background-color: var(--md-sys-color-surface);
-  padding: env(safe-area-inset-top, 0px) 8px 0 16px;
+  padding: env(safe-area-inset-top, 0px) 4px 0 16px;
   position: sticky;
   top: 0;
   z-index: 20;
@@ -136,16 +140,21 @@ body.keyboard-open {
 }
 
 .top-app-bar h1 {
-  font-size: 1.375rem; /* M3 Title Large: 22sp */
+  font-size: 1.375rem;
   font-weight: 400;
   letter-spacing: 0;
   color: var(--md-sys-color-on-surface);
 }
 
-/* M3 Icon Button */
-.icon-btn {
-  width: 48px;
-  height: 48px;
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* M3 Icon Buttons */
+.icon-btn,
+.icon-btn-sm {
   border-radius: var(--md-shape-corner-full);
   border: none;
   background: transparent;
@@ -158,7 +167,18 @@ body.keyboard-open {
   transition: color var(--md-transition);
 }
 
-.icon-btn::before {
+.icon-btn {
+  width: 48px;
+  height: 48px;
+}
+
+.icon-btn-sm {
+  width: 36px;
+  height: 36px;
+}
+
+.icon-btn::before,
+.icon-btn-sm::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -167,8 +187,10 @@ body.keyboard-open {
   transition: opacity var(--md-transition);
 }
 
-.icon-btn:hover::before { opacity: 0.08; }
-.icon-btn:active::before { opacity: 0.12; }
+.icon-btn:hover::before,
+.icon-btn-sm:hover::before { opacity: 0.08; }
+.icon-btn:active::before,
+.icon-btn-sm:active::before { opacity: 0.12; }
 
 .icon-btn.active {
   color: var(--md-sys-color-primary);
@@ -177,6 +199,12 @@ body.keyboard-open {
 .icon-btn svg {
   width: 24px;
   height: 24px;
+  fill: currentColor;
+}
+
+.icon-btn-sm svg {
+  width: 20px;
+  height: 20px;
   fill: currentColor;
 }
 
@@ -195,10 +223,6 @@ main {
   gap: 16px;
 }
 
-.view-panel[hidden] {
-  display: none;
-}
-
 /* M3 Filled Card */
 .m3-card {
   background-color: var(--md-sys-color-surface-container-low);
@@ -213,10 +237,11 @@ main {
 
 .card-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
 .m3-card-list .card-header {
@@ -235,6 +260,61 @@ main {
   font-size: 0.75rem;
   color: var(--md-sys-color-on-surface-variant);
 }
+
+/* Edit Mode Banner */
+.edit-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--md-shape-corner-medium);
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  margin-bottom: 16px;
+}
+
+.edit-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.edit-banner-text svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.text-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--md-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.text-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-transition);
+}
+
+.text-btn:hover::before { opacity: 0.08; }
+.text-btn:active::before { opacity: 0.12; }
 
 /* M3 Status Chip */
 .status-chip {
@@ -285,7 +365,7 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* M3 Outlined Text Fields + Error & Supporting Text */
+/* M3 Outlined Text Fields */
 .form-stack {
   display: flex;
   flex-direction: column;
@@ -366,7 +446,6 @@ main {
   color: var(--md-sys-color-error);
 }
 
-/* Custom Latvian Date Display with Native Picker Overlay */
 .date-field {
   cursor: pointer;
 }
@@ -408,7 +487,6 @@ main {
   fill: currentColor;
 }
 
-/* M3 Supporting text directly below field (4dp top margin, 16dp horizontal padding) */
 .supporting-text {
   font-size: 0.75rem;
   line-height: 1rem;
@@ -427,7 +505,7 @@ main {
   color: var(--md-sys-color-error);
 }
 
-/* M3 Filled & Tonal Buttons */
+/* M3 Buttons */
 .btn {
   min-height: 48px;
   padding: 0 24px;
@@ -445,6 +523,13 @@ main {
   position: relative;
   overflow: hidden;
   transition: transform var(--md-transition);
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  flex-shrink: 0;
 }
 
 .btn::before {
@@ -471,6 +556,75 @@ main {
 .btn-tonal {
   background-color: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
+}
+
+.btn-full {
+  width: 100%;
+}
+
+/* Post-Save Summary & Quick Copy Card */
+.saved-card {
+  background-color: var(--md-sys-color-surface-container);
+  animation: fadeSlideIn 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.saved-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.saved-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--md-sys-color-primary);
+}
+
+.saved-badge svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.saved-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--md-shape-corner-medium);
+  background-color: var(--md-sys-color-surface-container-low);
+  margin-bottom: 14px;
+}
+
+.saved-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saved-metric-label {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.saved-metric-val {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-sys-color-on-surface);
+}
+
+.saved-metric-val.accent {
+  color: var(--md-sys-color-primary);
 }
 
 /* M3 Interactive Two-Line List */
@@ -559,12 +713,80 @@ main {
 
 .empty-state {
   text-align: center;
-  padding: 28px 16px;
+  padding: 28px 20px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: 0.875rem;
 }
 
-/* Interactive Chart */
+/* Chart Controls (12m / All + Pager) */
+.chart-header {
+  align-items: center;
+}
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pager-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--md-shape-corner-full);
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pager-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.pager-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.segmented-mini {
+  display: inline-flex;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-shape-corner-full);
+  overflow: hidden;
+}
+
+.seg-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--md-transition), color var(--md-transition);
+}
+
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--md-sys-color-outline);
+}
+
+.seg-btn.active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
 .chart-wrap {
   width: 100%;
   position: relative;
@@ -593,7 +815,7 @@ canvas#consumptionChart {
   padding: 0 4px;
 }
 
-/* M3 Bottom Navigation Bar (tonal container, safe-area aware, hides on keyboard) */
+/* M3 Bottom Navigation Bar */
 .bottom-nav {
   position: fixed;
   left: 0;
@@ -664,17 +886,12 @@ body.keyboard-open .bottom-nav {
   color: var(--md-sys-color-on-secondary-container);
 }
 
-/* M3 Modal Bottom Sheet */
+/* M3 Modal Bottom Sheets */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.36);
   z-index: 50;
-}
-
-.sheet-backdrop[hidden],
-.bottom-sheet[hidden] {
-  display: none;
 }
 
 .bottom-sheet {
@@ -719,7 +936,8 @@ body.keyboard-open .bottom-nav {
 .sheet-subtitle {
   font-size: 0.875rem;
   color: var(--md-sys-color-on-surface-variant);
-  margin-top: 2px;
+  margin-top: 4px;
+  line-height: 1.4;
 }
 
 .sheet-actions {
@@ -743,6 +961,7 @@ body.keyboard-open .bottom-nav {
   gap: 16px;
   cursor: pointer;
   position: relative;
+  text-align: left;
 }
 
 .sheet-action-btn::before {
@@ -761,13 +980,55 @@ body.keyboard-open .bottom-nav {
   width: 24px;
   height: 24px;
   fill: currentColor;
+  flex-shrink: 0;
 }
 
 .sheet-action-btn.destructive {
   color: var(--md-sys-color-error);
 }
 
-/* M3 Snackbar with Action */
+/* M3 Modal Dialog */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.44);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  z-index: 80;
+}
+
+.m3-dialog {
+  width: 100%;
+  max-width: 360px;
+  background-color: var(--md-sys-color-surface-container-high);
+  border-radius: var(--md-shape-corner-extra-large);
+  padding: 24px;
+  animation: fadeSlideIn 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dialog-title {
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  margin-bottom: 12px;
+}
+
+.dialog-body {
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.45;
+  margin-bottom: 24px;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* M3 Snackbar */
 .snackbar {
   position: fixed;
   left: 50%;
@@ -817,8 +1078,4 @@ body.keyboard-open .snackbar {
   border-radius: var(--md-shape-corner-small);
   cursor: pointer;
   flex-shrink: 0;
-}
-
-.snackbar-action[hidden] {
-  display: none;
 }

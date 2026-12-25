@@ -22,9 +22,14 @@
   <header id="topAppBar" class="top-app-bar">
     <div class="top-app-bar-inner">
       <h1>Ūdens Uzskaite</h1>
-      <button type="button" id="btnNotify" class="icon-btn" aria-label="Ieslēgt atgādinājuma paziņojumus">
-        <svg id="iconBell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
-      </button>
+      <div class="top-actions">
+        <button type="button" id="btnNotify" class="icon-btn" aria-label="Atgādinājumi par 27. datumu">
+          <svg id="iconBell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+        </button>
+        <button type="button" id="btnMenu" class="icon-btn" aria-label="Datu dublēšana un iestatījumi">
+          <svg viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -32,20 +37,29 @@
     <!-- VIEW 1: Fast Data Entry -->
     <section id="panelEntry" class="view-panel" role="tabpanel" aria-labelledby="navEntryBtn">
       <div class="m3-card">
+        <!-- Edit mode banner (shown only when editing an existing record) -->
+        <div id="editBanner" class="edit-banner" hidden>
+          <div class="edit-banner-text">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>
+            <span id="editBannerLabel">Labojat ierakstu</span>
+          </div>
+          <button type="button" id="btnCancelEdit" class="text-btn">Atcelt</button>
+        </div>
+
         <div id="dueChip" class="status-chip" role="status" aria-live="polite">
           <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
           <span id="dueChipText">Termiņš: 27. dat.</span>
         </div>
 
         <div class="last-reading-row">
-          <span>Pēdējais rādījums (<span id="entryLastDate">—</span>)</span>
+          <span id="refReadingLabel">Pēdējais rādījums (<span id="entryLastDate">—</span>)</span>
           <strong id="entryLastReading">—</strong>
         </div>
 
         <form id="readingForm" class="form-stack" novalidate>
           <div class="field-group">
             <div id="readingFieldWrap" class="outlined-field">
-              <input type="number" id="inputReading" class="reading-input" inputmode="numeric" step="1" min="0" max="999999" placeholder=" " aria-describedby="calcPreview" required>
+              <input type="number" id="inputReading" class="reading-input" inputmode="numeric" enterkeyhint="done" step="1" min="0" max="999999" placeholder=" " aria-describedby="calcPreview" required>
               <label for="inputReading">Jaunais rādījums</label>
               <span class="field-suffix">m³</span>
             </div>
@@ -63,8 +77,41 @@
             </div>
           </div>
 
-          <button type="submit" class="btn btn-filled">Saglabāt rādījumu</button>
+          <button type="submit" id="btnSubmitReading" class="btn btn-filled">Saglabāt rādījumu</button>
         </form>
+      </div>
+
+      <!-- Post-Save Confirmation & Quick Copy Card -->
+      <div id="savedSummaryCard" class="m3-card saved-card" role="region" aria-label="Saglabātā rādījuma kopsavilkums" hidden>
+        <div class="saved-card-top">
+          <div class="saved-badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            <span id="savedCardTitle">Rādījums saglabāts</span>
+          </div>
+          <button type="button" id="btnDismissSaved" class="icon-btn-sm" aria-label="Aizvērt kopsavilkumu">
+            <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+        <div class="saved-metrics">
+          <div class="saved-metric">
+            <span class="saved-metric-label">Rādījums</span>
+            <strong id="savedMetricReading" class="saved-metric-val">—</strong>
+          </div>
+          <div class="saved-metric">
+            <span class="saved-metric-label">Patēriņš</span>
+            <strong id="savedMetricUsage" class="saved-metric-val">—</strong>
+          </div>
+          <div class="saved-metric">
+            <span class="saved-metric-label">Summa</span>
+            <strong id="savedMetricCost" class="saved-metric-val accent">—</strong>
+          </div>
+        </div>
+        <div class="saved-actions">
+          <button type="button" id="btnCopyReading" class="btn btn-tonal btn-full">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+            <span id="btnCopyReadingText">Kopēt rādījumu</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -78,14 +125,28 @@
         </div>
         <ul id="historyList" class="m3-list"></ul>
         <div id="emptyState" class="empty-state" hidden>
-          Vēl nav neviena rādījuma.
+          Vēl nav neviena rādījuma. Pievienojiet pirmo rādījumu sadaļā "Ievade".
         </div>
       </div>
 
-      <!-- 2. Interactive Chart -->
+      <!-- 2. Interactive Chart with 12m / All range selector -->
       <div class="m3-card">
-        <div class="card-header">
+        <div class="card-header chart-header">
           <h2 class="card-title">Patēriņa grafiks (m³)</h2>
+          <div class="chart-controls">
+            <div id="chartPager" class="chart-pager" hidden>
+              <button type="button" id="btnChartPrev" class="pager-btn" aria-label="Senāki mēneši">
+                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+              </button>
+              <button type="button" id="btnChartNext" class="pager-btn" aria-label="Jaunāki mēneši">
+                <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+              </button>
+            </div>
+            <div class="segmented-mini" role="group" aria-label="Grafika periods">
+              <button type="button" id="btnRange12" class="seg-btn active" aria-pressed="true">12 mēn.</button>
+              <button type="button" id="btnRangeAll" class="seg-btn" aria-pressed="false">Visi</button>
+            </div>
+          </div>
         </div>
         <div class="chart-wrap">
           <canvas id="consumptionChart" role="img" aria-label="Interaktīvs stabiņu grafiks ar mēneša ūdens patēriņu kubikmetros"></canvas>
@@ -96,7 +157,7 @@
       <div class="m3-card">
         <div class="settings-grid">
           <div id="tariffFieldWrap" class="outlined-field">
-            <input type="number" id="inputTariff" step="0.01" min="0" max="1000" inputmode="decimal" placeholder=" " value="3.24">
+            <input type="number" id="inputTariff" step="0.01" min="0" max="1000" inputmode="decimal" enterkeyhint="done" placeholder=" " value="3.24">
             <label for="inputTariff">Jaunais tarifs</label>
             <span class="field-suffix">€</span>
           </div>
@@ -127,8 +188,10 @@
     </div>
   </nav>
 
-  <!-- M3 Modal Bottom Sheet for History Item Actions -->
+  <!-- Shared Backdrop for Sheets -->
   <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+
+  <!-- 1. M3 Bottom Sheet: History Item Actions -->
   <div id="entrySheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header">
@@ -136,14 +199,79 @@
       <p id="sheetSubtitle" class="sheet-subtitle"></p>
     </div>
     <div class="sheet-actions">
+      <button type="button" id="btnSheetCopy" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+        <span>Kopēt rādījumu</span>
+      </button>
       <button type="button" id="btnSheetEdit" class="sheet-action-btn">
         <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>
-        <span>Labot rādījumu</span>
+        <span>Labot ierakstu</span>
       </button>
       <button type="button" id="btnSheetDelete" class="sheet-action-btn destructive">
         <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
         <span>Dzēst ierakstu</span>
       </button>
+    </div>
+  </div>
+
+  <!-- 2. M3 Bottom Sheet: Reminders (27th of every month) -->
+  <div id="reminderSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="reminderSheetTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h3 id="reminderSheetTitle" class="sheet-title">Atgādinājums 27. datumā</h3>
+      <p class="sheet-subtitle">
+        Pārlūka paziņojums parādās, atverot lietotni. Lai tālrunis pats noskanētu katra mēneša 27. datumā plkst. 09:00, pievienojiet atgādinājumu kalendāram.
+      </p>
+    </div>
+    <div class="sheet-actions">
+      <button type="button" id="btnEnableBrowserNotif" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+        <span id="browserNotifLabel">Ieslēgt pārlūka paziņojumus</span>
+      </button>
+      <button type="button" id="btnDownloadIcs" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm-7-7h5v5h-5v-5z"/></svg>
+        <span>Pievienot telefona kalendāram (.ics)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. M3 Bottom Sheet: Backup, Export & Data Management -->
+  <div id="menuSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="menuSheetTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h3 id="menuSheetTitle" class="sheet-title">Dati un dublēšana</h3>
+      <p class="sheet-subtitle">Dati glabājas šajā ierīcē. Saglabājiet kopiju pirms tālruņa maiņas.</p>
+    </div>
+    <div class="sheet-actions">
+      <button type="button" id="btnExportJson" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+        <span>Saglabāt dublējumu (.json)</span>
+      </button>
+      <button type="button" id="btnImportJson" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></svg>
+        <span>Atjaunot no dublējuma (.json)</span>
+      </button>
+      <button type="button" id="btnExportCsv" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+        <span>Eksportēt Excel tabulu (.csv)</span>
+      </button>
+      <button type="button" id="btnClearAllData" class="sheet-action-btn destructive">
+        <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        <span>Notīrīt visus datus</span>
+      </button>
+    </div>
+    <input type="file" id="fileImportInput" accept=".json,application/json" hidden>
+  </div>
+
+  <!-- M3 Confirmation Dialog (for unusual consumption, overwrite, or clear all) -->
+  <div id="dialogBackdrop" class="dialog-backdrop" hidden>
+    <div class="m3-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogBody">
+      <h3 id="dialogTitle" class="dialog-title">Apstiprināt</h3>
+      <p id="dialogBody" class="dialog-body"></p>
+      <div class="dialog-actions">
+        <button type="button" id="btnDialogCancel" class="text-btn">Atcelt</button>
+        <button type="button" id="btnDialogConfirm" class="btn btn-tonal">Apstiprināt</button>
+      </div>
     </div>
   </div>
 
