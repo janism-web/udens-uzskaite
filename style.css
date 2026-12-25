@@ -28,6 +28,7 @@
   --md-sys-color-outline-variant: #c1c7ce;
   --md-sys-color-inverse-surface: #2e3135;
   --md-sys-color-inverse-on-surface: #f0f0f4;
+  --md-sys-color-inverse-primary: #8dcdff;
   --md-sys-typescale-font: 'Roboto', system-ui, -apple-system, sans-serif;
   --md-shape-corner-small: 8px;
   --md-shape-corner-medium: 12px;
@@ -35,6 +36,7 @@
   --md-shape-corner-extra-large: 28px;
   --md-shape-corner-full: 9999px;
   --md-transition: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,6 +70,7 @@
     --md-sys-color-outline-variant: #41474d;
     --md-sys-color-inverse-surface: #e1e3e8;
     --md-sys-color-inverse-on-surface: #2e3135;
+    --md-sys-color-inverse-primary: #006494;
   }
 }
 
@@ -78,14 +81,30 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html, body {
+  overscroll-behavior-y: contain;
+}
+
 body {
   font-family: var(--md-sys-typescale-font);
   background-color: var(--md-sys-color-background);
   color: var(--md-sys-color-on-background);
   line-height: 1.5;
   min-height: 100vh;
+  min-height: 100dvh;
   overflow-x: hidden;
-  padding-bottom: 96px;
+  padding-bottom: calc(96px + var(--safe-bottom));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+body.keyboard-open {
+  padding-bottom: 24px;
 }
 
 :focus-visible {
@@ -93,14 +112,18 @@ body {
   outline-offset: 2px;
 }
 
-/* M3 Top App Bar */
+/* M3 Top App Bar - pure tonal scroll elevation, no hard border or sticker icon */
 .top-app-bar {
   background-color: var(--md-sys-color-surface);
-  padding: 8px 12px;
+  padding: env(safe-area-inset-top, 0px) 8px 0 16px;
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  transition: background-color var(--md-transition);
+}
+
+.top-app-bar.scrolled {
+  background-color: var(--md-sys-color-surface-container);
 }
 
 .top-app-bar-inner {
@@ -109,34 +132,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brand-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.brand-icon img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+  min-height: 64px;
 }
 
 .top-app-bar h1 {
-  font-size: 1.375rem;
+  font-size: 1.375rem; /* M3 Title Large: 22sp */
   font-weight: 400;
   letter-spacing: 0;
   color: var(--md-sys-color-on-surface);
@@ -155,7 +155,7 @@ body {
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: background-color var(--md-transition), color var(--md-transition);
+  transition: color var(--md-transition);
 }
 
 .icon-btn::before {
@@ -183,7 +183,7 @@ body {
 main {
   max-width: 720px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 8px 16px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -207,20 +207,21 @@ main {
 }
 
 .m3-card-list {
-  padding: 8px 0 12px 0;
+  padding: 8px 0;
+  overflow: hidden;
 }
 
 .card-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 16px;
 }
 
 .m3-card-list .card-header {
-  padding: 12px 20px 0 20px;
-  margin-bottom: 8px;
+  padding: 12px 20px 8px 20px;
+  margin-bottom: 0;
 }
 
 .card-title {
@@ -228,6 +229,11 @@ main {
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--md-sys-color-on-surface);
+}
+
+.card-subtitle {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 /* M3 Status Chip */
@@ -279,17 +285,37 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-/* M3 Outlined Text Field */
+/* M3 Outlined Text Fields + Error & Supporting Text */
 .form-stack {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
 }
 
 .outlined-field {
   position: relative;
   display: flex;
   align-items: center;
+  min-height: 56px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-shape-corner-small);
+  transition: border-color var(--md-transition);
+}
+
+.outlined-field:focus-within {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+}
+
+.outlined-field.has-error,
+.outlined-field.has-error:focus-within {
+  border-color: var(--md-sys-color-error);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-error);
 }
 
 .outlined-field input {
@@ -300,26 +326,14 @@ main {
   font-size: 1rem;
   color: var(--md-sys-color-on-surface);
   background-color: transparent;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-shape-corner-small);
+  border: none;
   outline: none;
-  transition: border-color var(--md-transition), border-width var(--md-transition);
-}
-
-.outlined-field input[type="date"] {
-  padding-right: 16px;
 }
 
 .outlined-field input.reading-input {
   font-size: 1.25rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.outlined-field input:focus {
-  border-color: var(--md-sys-color-primary);
-  border-width: 2px;
-  padding-left: 15px;
 }
 
 .outlined-field label {
@@ -337,31 +351,76 @@ main {
 
 .outlined-field input:focus + label,
 .outlined-field input:not(:placeholder-shown) + label,
-.outlined-field input[type="date"] + label {
+.outlined-field label.floating-always {
   top: 0;
   transform: translateY(-50%);
   font-size: 0.75rem;
-  color: var(--md-sys-color-on-surface-variant);
 }
 
-.outlined-field input:focus + label {
+.outlined-field:focus-within label {
   color: var(--md-sys-color-primary);
 }
 
-.field-suffix {
-  position: absolute;
-  right: 16px;
-  font-size: 0.9375rem;
-  color: var(--md-sys-color-on-surface-variant);
+.outlined-field.has-error label,
+.outlined-field.has-error:focus-within label {
+  color: var(--md-sys-color-error);
+}
+
+/* Custom Latvian Date Display with Native Picker Overlay */
+.date-field {
+  cursor: pointer;
+}
+
+.date-display {
+  padding: 16px 48px 16px 16px;
+  font-size: 1rem;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
+.native-date-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.field-suffix,
+.field-trailing-icon {
+  position: absolute;
+  right: 16px;
+  color: var(--md-sys-color-on-surface-variant);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.field-suffix {
+  font-size: 0.9375rem;
+}
+
+.field-trailing-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+/* M3 Supporting text directly below field (4dp top margin, 16dp horizontal padding) */
 .supporting-text {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
   color: var(--md-sys-color-primary);
   font-weight: 500;
-  min-height: 1.25rem;
-  padding: 0 4px;
+  min-height: 1rem;
+  margin-top: 4px;
+  padding: 0 16px;
+}
+
+.supporting-text:empty {
+  display: none;
 }
 
 .supporting-text.error {
@@ -406,6 +465,7 @@ main {
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
   width: 100%;
+  margin-top: 4px;
 }
 
 .btn-tonal {
@@ -413,7 +473,7 @@ main {
   color: var(--md-sys-color-on-secondary-container);
 }
 
-/* M3 Two-Line List */
+/* M3 Interactive Two-Line List */
 .m3-list {
   list-style: none;
   display: flex;
@@ -421,18 +481,41 @@ main {
 }
 
 .m3-list-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 20px;
-  min-height: 72px;
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .m3-list-item:last-child {
   border-bottom: none;
 }
+
+.m3-list-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  min-height: 72px;
+  cursor: pointer;
+  position: relative;
+  color: inherit;
+}
+
+.m3-list-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--md-sys-color-on-surface);
+  opacity: 0;
+  transition: opacity var(--md-transition);
+}
+
+.m3-list-btn:hover::before { opacity: 0.05; }
+.m3-list-btn:active::before { opacity: 0.1; }
 
 .list-item-content {
   display: flex;
@@ -481,11 +564,11 @@ main {
   font-size: 0.875rem;
 }
 
-/* Interactive Chart + M3 Tooltip */
+/* Interactive Chart */
 .chart-wrap {
   width: 100%;
   position: relative;
-  height: 220px;
+  height: 230px;
 }
 
 canvas#consumptionChart {
@@ -493,26 +576,6 @@ canvas#consumptionChart {
   height: 100%;
   display: block;
   cursor: pointer;
-}
-
-.chart-tooltip {
-  position: absolute;
-  pointer-events: none;
-  background-color: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  padding: 6px 10px;
-  border-radius: var(--md-shape-corner-small);
-  font-size: 0.75rem;
-  line-height: 1.35;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, -100%);
-  transition: opacity 150ms ease;
-  z-index: 10;
-}
-
-.chart-tooltip.visible {
-  opacity: 1;
 }
 
 /* Tariff form */
@@ -530,23 +593,30 @@ canvas#consumptionChart {
   padding: 0 4px;
 }
 
-/* M3 Bottom Navigation Bar */
+/* M3 Bottom Navigation Bar (tonal container, safe-area aware, hides on keyboard) */
 .bottom-nav {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 80px;
+  height: calc(80px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
   background-color: var(--md-sys-color-surface-container);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
   display: flex;
   justify-content: center;
   z-index: 30;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.keyboard-open .bottom-nav {
+  transform: translateY(100%);
+  pointer-events: none;
 }
 
 .bottom-nav-inner {
   width: 100%;
   max-width: 720px;
+  height: 80px;
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
@@ -573,6 +643,8 @@ canvas#consumptionChart {
   border-radius: var(--md-shape-corner-full);
   display: grid;
   place-items: center;
+  position: relative;
+  overflow: hidden;
   transition: background-color var(--md-transition), color var(--md-transition);
 }
 
@@ -592,27 +664,161 @@ canvas#consumptionChart {
   color: var(--md-sys-color-on-secondary-container);
 }
 
-/* M3 Snackbar */
+/* M3 Modal Bottom Sheet */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.36);
+  z-index: 50;
+}
+
+.sheet-backdrop[hidden],
+.bottom-sheet[hidden] {
+  display: none;
+}
+
+.bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 720px;
+  margin: 0 auto;
+  background-color: var(--md-sys-color-surface-container-low);
+  border-radius: var(--md-shape-corner-extra-large) var(--md-shape-corner-extra-large) 0 0;
+  padding: 12px 0 calc(20px + var(--safe-bottom)) 0;
+  z-index: 60;
+  animation: sheetSlideUp 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-handle {
+  width: 32px;
+  height: 4px;
+  border-radius: var(--md-shape-corner-full);
+  background-color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.4;
+  margin: 4px auto 16px auto;
+}
+
+.sheet-header {
+  padding: 0 24px 12px 24px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.sheet-title {
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.sheet-subtitle {
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 2px;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.sheet-action-btn {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 24px;
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  position: relative;
+}
+
+.sheet-action-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  transition: opacity var(--md-transition);
+}
+
+.sheet-action-btn:hover::before { opacity: 0.06; }
+.sheet-action-btn:active::before { opacity: 0.12; }
+
+.sheet-action-btn svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.sheet-action-btn.destructive {
+  color: var(--md-sys-color-error);
+}
+
+/* M3 Snackbar with Action */
 .snackbar {
   position: fixed;
   left: 50%;
-  bottom: 92px;
+  bottom: calc(92px + var(--safe-bottom));
   transform: translateX(-50%) translateY(24px);
   background-color: var(--md-sys-color-inverse-surface);
   color: var(--md-sys-color-inverse-on-surface);
-  padding: 14px 16px;
+  padding: 6px 8px 6px 16px;
+  min-height: 48px;
   border-radius: var(--md-shape-corner-small);
   font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   opacity: 0;
   pointer-events: none;
   transition: transform 200ms ease, opacity 200ms ease;
   z-index: 100;
-  max-width: calc(100vw - 32px);
-  min-width: 240px;
-  text-align: center;
+  width: calc(100vw - 32px);
+  max-width: 420px;
+}
+
+body.keyboard-open .snackbar {
+  bottom: 16px;
 }
 
 .snackbar.show {
   transform: translateX(-50%) translateY(0);
   opacity: 1;
+  pointer-events: auto;
+}
+
+.snackbar-text {
+  padding: 8px 0;
+}
+
+.snackbar-action {
+  border: none;
+  background: transparent;
+  color: var(--md-sys-color-inverse-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: var(--md-shape-corner-small);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.snackbar-action[hidden] {
+  display: none;
 }

@@ -2,12 +2,12 @@
 <html lang="lv">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#006494" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#8dcdff" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar patēriņa grafiku un fiksētu tarifu vēsturi.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';">
   <title>Ūdens Uzskaite</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
@@ -19,14 +19,9 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header class="top-app-bar">
+  <header id="topAppBar" class="top-app-bar">
     <div class="top-app-bar-inner">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <img src="./icon-192.png" alt="" width="40" height="40">
-        </div>
-        <h1>Ūdens Uzskaite</h1>
-      </div>
+      <h1>Ūdens Uzskaite</h1>
       <button type="button" id="btnNotify" class="icon-btn" aria-label="Ieslēgt atgādinājuma paziņojumus">
         <svg id="iconBell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
       </button>
@@ -48,18 +43,25 @@
         </div>
 
         <form id="readingForm" class="form-stack" novalidate>
-          <div class="outlined-field">
-            <input type="number" id="inputReading" class="reading-input" inputmode="numeric" step="1" min="0" max="999999" placeholder=" " required>
-            <label for="inputReading">Jaunais rādījums</label>
-            <span class="field-suffix">m³</span>
+          <div class="field-group">
+            <div id="readingFieldWrap" class="outlined-field">
+              <input type="number" id="inputReading" class="reading-input" inputmode="numeric" step="1" min="0" max="999999" placeholder=" " aria-describedby="calcPreview" required>
+              <label for="inputReading">Jaunais rādījums</label>
+              <span class="field-suffix">m³</span>
+            </div>
+            <div class="supporting-text" id="calcPreview" aria-live="polite"></div>
           </div>
 
-          <div class="outlined-field">
-            <input type="date" id="inputDate" required>
-            <label for="inputDate">Datums</label>
+          <div class="field-group">
+            <div id="dateFieldWrap" class="outlined-field date-field">
+              <span id="dateDisplayValue" class="date-display" aria-hidden="true">—</span>
+              <input type="date" id="inputDate" class="native-date-overlay" aria-label="Datums" required>
+              <label for="inputDate" class="floating-always">Datums</label>
+              <span class="field-trailing-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+              </span>
+            </div>
           </div>
-
-          <div class="supporting-text" id="calcPreview" aria-live="polite"></div>
 
           <button type="submit" class="btn btn-filled">Saglabāt rādījumu</button>
         </form>
@@ -68,10 +70,11 @@
 
     <!-- VIEW 2: Overview (M3 List -> Interactive Chart -> Tariff Form) -->
     <section id="panelOverview" class="view-panel" role="tabpanel" aria-labelledby="navOverviewBtn" hidden>
-      <!-- 1. M3 Two-Line List -->
+      <!-- 1. M3 Two-Line Interactive List -->
       <div class="m3-card m3-card-list">
         <div class="card-header">
           <h2 class="card-title">Rādījumu vēsture</h2>
+          <span class="card-subtitle">Pieskarieties, lai labotu</span>
         </div>
         <ul id="historyList" class="m3-list"></ul>
         <div id="emptyState" class="empty-state" hidden>
@@ -86,14 +89,13 @@
         </div>
         <div class="chart-wrap">
           <canvas id="consumptionChart" role="img" aria-label="Interaktīvs stabiņu grafiks ar mēneša ūdens patēriņu kubikmetros"></canvas>
-          <div id="chartTooltip" class="chart-tooltip" role="tooltip"></div>
         </div>
       </div>
 
       <!-- 3. Tariff input form -->
       <div class="m3-card">
         <div class="settings-grid">
-          <div class="outlined-field">
+          <div id="tariffFieldWrap" class="outlined-field">
             <input type="number" id="inputTariff" step="0.01" min="0" max="1000" inputmode="decimal" placeholder=" " value="3.24">
             <label for="inputTariff">Jaunais tarifs</label>
             <span class="field-suffix">€</span>
@@ -108,7 +110,7 @@
   </main>
 
   <!-- M3 Bottom Navigation Bar -->
-  <nav class="bottom-nav" role="tablist" aria-label="Galvenā navigācija">
+  <nav id="bottomNav" class="bottom-nav" role="tablist" aria-label="Galvenā navigācija">
     <div class="bottom-nav-inner">
       <button type="button" role="tab" class="nav-item" id="navEntryBtn" aria-selected="true" aria-controls="panelEntry">
         <div class="nav-indicator">
@@ -125,7 +127,31 @@
     </div>
   </nav>
 
-  <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+  <!-- M3 Modal Bottom Sheet for History Item Actions -->
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
+  <div id="entrySheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-header">
+      <h3 id="sheetTitle" class="sheet-title">Rādījums</h3>
+      <p id="sheetSubtitle" class="sheet-subtitle"></p>
+    </div>
+    <div class="sheet-actions">
+      <button type="button" id="btnSheetEdit" class="sheet-action-btn">
+        <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>
+        <span>Labot rādījumu</span>
+      </button>
+      <button type="button" id="btnSheetDelete" class="sheet-action-btn destructive">
+        <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        <span>Dzēst ierakstu</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- M3 Snackbar with optional Undo action -->
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite">
+    <span id="snackbarText" class="snackbar-text"></span>
+    <button type="button" id="snackbarAction" class="snackbar-action" hidden>Atcelt</button>
+  </div>
 
   <script src="./app.js"></script>
 </body>

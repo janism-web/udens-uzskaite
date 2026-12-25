@@ -1,21 +1,21 @@
-# Ūdens Uzskaite (PWA)
+# Ūdens Uzskaite (PWA v3 — Android / iOS Material Design 3)
 
-Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar Material Design 3 saskarni, patēriņa grafiku un fiksētu tarifu vēsturi.
+Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar mobilajām ierīcēm pielāgotu Material Design 3 saskarni, Latvijas datuma formātu (`DD.MM.GGGG`), ierakstu labošanu/dzēšanu (*Bottom Sheet* + *Atcelt*), interaktīvu patēriņa grafiku un fiksētu tarifu vēsturi.
 
-## Publicēšana GitHub Pages
+## Publicēšana un atjaunināšana GitHub Pages
 
-1. Izveidojiet jaunu repozitoriju GitHub (piemēram, `udens-uzskaite`).
-2. Augšupielādējiet visus šī arhīva failus (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`, `README.md`) repozitorija saknes mapē.
-3. Atveriet **Settings → Pages**.
-4. Sadaļā **Build and deployment** izvēlieties **Source: Deploy from a branch**, zaru `main` un mapi `/ (root)`.
-5. Nospiediet **Save** — pēc minūtes lietotne būs pieejama jūsu `https://<lietotajvards>.github.io/udens-uzskaite/` adresē.
+1. Augšupielādējiet (aizstājiet) visus šī arhīva failus sava GitHub repozitorija saknes mapē (`/`).
+2. Sagaidiet ~1 minūti, kamēr GitHub Pages pabeidz publicēšanu.
+3. Atveriet lietotni telefonā un **vienreiz pārlādējiet lapu** (ja iepriekš bija atvērta vecā versija un pārlūks kešoja veco manifestu, Chrome izvēlnē nospiediet **Vietnes iestatījumi (Site settings) → Notīrīt un atiestatīt**, vai vienkārši pārlādējiet divreiz).
+4. Chrome izvēlnē (⋮) izvēlieties **Install app / Pievienot sākuma ekrānam**.
 
 ## Iekļautie faili
 
-- `index.html` — galvenā lapa ar stingru Content Security Policy (bez `unsafe-inline`).
-- `style.css` — Material Design 3 stili (gaišā un tumšā tēma).
-- `app.js` — lietotnes loģika, `localStorage` uzskaite ar fiksētu tarifu un interaktīvais grafiks.
-- `manifest.json` — PWA manifesta fails.
-- `sw.js` — Service Worker kešošanai un darbam bezsaistē.
-- `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-32x32.png` — lietotnes ikonas (PWA, iOS, favicon).
-- `README.md` — īsa publicēšanas pamācība.
+- `index.html` — lietotnes struktūra ar stingru Content Security Policy (bez `unsafe-inline`).
+- `style.css` — mobilais Material Design 3 noformējums ar `safe-area-inset` un tastatūras pielāgošanu.
+- `app.js` — lietotnes loģika, Latvijas datuma attēlojums, *Bottom Sheet* rediģēšana/dzēšana ar *Atcelt*, haptika un grafiks.
+- `manifest.json` — PWA manifests ar atdalītām `any` un pilna fona `maskable` ikonām.
+- `sw.js` — Service Worker (`v3`) ar *Network-First* stratēģiju HTML/manifestam un pilnu bezsaistes atbalstu.
+- `icon-192.png`, `icon-512.png` — apaļās ikonas (`purpose: any`).
+- `icon-maskable-192.png`, `icon-maskable-512.png` — pilna kvadrāta adaptīvās Android ikonas (`purpose: maskable`).
+- `apple-touch-icon.png`, `favicon-32x32.png` — iOS un pārlūka cilnes ikonas.
