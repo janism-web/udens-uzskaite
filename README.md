@@ -17,4 +17,5 @@ Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar Material Design 3 s
 - `app.js` — lietotnes loģika, `localStorage` uzskaite ar fiksētu tarifu un interaktīvais grafiks.
 - `manifest.json` — PWA manifesta fails.
 - `sw.js` — Service Worker kešošanai un darbam bezsaistē.
+- `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-32x32.png` — lietotnes ikonas (PWA, iOS, favicon).
 - `README.md` — īsa publicēšanas pamācība.

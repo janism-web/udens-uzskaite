@@ -1,10 +1,14 @@
-const CACHE_NAME = 'udens-uzskaite-v1';
+const CACHE_NAME = 'udens-uzskaite-v2';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './favicon-32x32.png'
 ];
 
 self.addEventListener('install', (event) => {
