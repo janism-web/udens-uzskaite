@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#006494" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#8dcdff" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar patēriņa grafiku un fiksētu tarifu vēsturi.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';">
+  <title>Ūdens Uzskaite</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="top-app-bar">
+    <div class="top-app-bar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+        </div>
+        <h1>Ūdens Uzskaite</h1>
+      </div>
+      <button type="button" id="btnNotify" class="icon-btn" aria-label="Ieslēgt atgādinājuma paziņojumus">
+        <svg id="iconBell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- VIEW 1: Fast Data Entry -->
+    <section id="panelEntry" class="view-panel" role="tabpanel" aria-labelledby="navEntryBtn">
+      <div class="m3-card">
+        <div id="dueChip" class="status-chip" role="status" aria-live="polite">
+          <svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+          <span id="dueChipText">Termiņš: 27. dat.</span>
+        </div>
+
+        <div class="last-reading-row">
+          <span>Pēdējais rādījums (<span id="entryLastDate">—</span>)</span>
+          <strong id="entryLastReading">—</strong>
+        </div>
+
+        <form id="readingForm" class="form-stack" novalidate>
+          <div class="outlined-field">
+            <input type="number" id="inputReading" class="reading-input" inputmode="numeric" step="1" min="0" max="999999" placeholder=" " required>
+            <label for="inputReading">Jaunais rādījums</label>
+            <span class="field-suffix">m³</span>
+          </div>
+
+          <div class="outlined-field">
+            <input type="date" id="inputDate" required>
+            <label for="inputDate">Datums</label>
+          </div>
+
+          <div class="supporting-text" id="calcPreview" aria-live="polite"></div>
+
+          <button type="submit" class="btn btn-filled">Saglabāt rādījumu</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 2: Overview (M3 List -> Interactive Chart -> Tariff Form) -->
+    <section id="panelOverview" class="view-panel" role="tabpanel" aria-labelledby="navOverviewBtn" hidden>
+      <!-- 1. M3 Two-Line List -->
+      <div class="m3-card m3-card-list">
+        <div class="card-header">
+          <h2 class="card-title">Rādījumu vēsture</h2>
+        </div>
+        <ul id="historyList" class="m3-list"></ul>
+        <div id="emptyState" class="empty-state" hidden>
+          Vēl nav neviena rādījuma.
+        </div>
+      </div>
+
+      <!-- 2. Interactive Chart -->
+      <div class="m3-card">
+        <div class="card-header">
+          <h2 class="card-title">Patēriņa grafiks (m³)</h2>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="consumptionChart" role="img" aria-label="Interaktīvs stabiņu grafiks ar mēneša ūdens patēriņu kubikmetros"></canvas>
+          <div id="chartTooltip" class="chart-tooltip" role="tooltip"></div>
+        </div>
+      </div>
+
+      <!-- 3. Tariff input form -->
+      <div class="m3-card">
+        <div class="settings-grid">
+          <div class="outlined-field">
+            <input type="number" id="inputTariff" step="0.01" min="0" max="1000" inputmode="decimal" placeholder=" " value="3.24">
+            <label for="inputTariff">Jaunais tarifs</label>
+            <span class="field-suffix">€</span>
+          </div>
+          <button type="button" id="btnSaveTariff" class="btn btn-tonal">Saglabāt</button>
+        </div>
+        <p class="tariff-note">
+          Tarifa maiņa attiecas tikai uz jauniem rādījumiem — iepriekšējie aprēķini netiek mainīti.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- M3 Bottom Navigation Bar -->
+  <nav class="bottom-nav" role="tablist" aria-label="Galvenā navigācija">
+    <div class="bottom-nav-inner">
+      <button type="button" role="tab" class="nav-item" id="navEntryBtn" aria-selected="true" aria-controls="panelEntry">
+        <div class="nav-indicator">
+          <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </div>
+        <span>Ievade</span>
+      </button>
+      <button type="button" role="tab" class="nav-item" id="navOverviewBtn" aria-selected="false" aria-controls="panelOverview">
+        <div class="nav-indicator">
+          <svg viewBox="0 0 24 24"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>
+        </div>
+        <span>Pārskats</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

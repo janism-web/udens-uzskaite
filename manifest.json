@@ -1,0 +1,11 @@
+{
+  "name": "Ūdens Uzskaite",
+  "short_name": "Ūdens",
+  "description": "Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar patēriņa grafiku un fiksētu tarifu vēsturi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8f9fc",
+  "theme_color": "#006494",
+  "lang": "lv"
+}
