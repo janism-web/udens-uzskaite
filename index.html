@@ -7,15 +7,12 @@
   <meta name="theme-color" content="#f8f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar patēriņa grafiku un fiksētu tarifu vēsturi.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; worker-src 'self'; manifest-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none';">
   <title>Ūdens Uzskaite</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -37,7 +34,7 @@
     <!-- VIEW 1: Fast Data Entry -->
     <section id="panelEntry" class="view-panel" role="tabpanel" aria-labelledby="navEntryBtn">
       <div class="m3-card">
-        <!-- Edit mode banner (shown only when editing an existing record) -->
+        <!-- Edit mode banner -->
         <div id="editBanner" class="edit-banner" hidden>
           <div class="edit-banner-text">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/></svg>
@@ -214,7 +211,7 @@
     </div>
   </div>
 
-  <!-- 2. M3 Bottom Sheet: Reminders (27th of every month) -->
+  <!-- 2. M3 Bottom Sheet: Reminders -->
   <div id="reminderSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="reminderSheetTitle" hidden>
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header">
@@ -240,7 +237,7 @@
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-header">
       <h3 id="menuSheetTitle" class="sheet-title">Dati un dublēšana</h3>
-      <p class="sheet-subtitle">Dati glabājas šajā ierīcē. Saglabājiet kopiju pirms tālruņa maiņas.</p>
+      <p id="storageStatusNote" class="sheet-subtitle">Dati glabājas tikai šajā ierīcē. Saglabājiet kopiju pirms tālruņa maiņas.</p>
     </div>
     <div class="sheet-actions">
       <button type="button" id="btnExportJson" class="sheet-action-btn">
@@ -263,7 +260,7 @@
     <input type="file" id="fileImportInput" accept=".json,application/json" hidden>
   </div>
 
-  <!-- M3 Confirmation Dialog (for unusual consumption, overwrite, or clear all) -->
+  <!-- M3 Confirmation Dialog -->
   <div id="dialogBackdrop" class="dialog-backdrop" hidden>
     <div class="m3-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogBody">
       <h3 id="dialogTitle" class="dialog-title">Apstiprināt</h3>
@@ -275,7 +272,7 @@
     </div>
   </div>
 
-  <!-- M3 Snackbar with optional Undo action -->
+  <!-- M3 Snackbar -->
   <div id="snackbar" class="snackbar" role="status" aria-live="polite">
     <span id="snackbarText" class="snackbar-text"></span>
     <button type="button" id="snackbarAction" class="snackbar-action" hidden>Atcelt</button>

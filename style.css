@@ -29,7 +29,7 @@
   --md-sys-color-inverse-surface: #2e3135;
   --md-sys-color-inverse-on-surface: #f0f0f4;
   --md-sys-color-inverse-primary: #8dcdff;
-  --md-sys-typescale-font: 'Roboto', system-ui, -apple-system, sans-serif;
+  --md-sys-typescale-font: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --md-shape-corner-small: 8px;
   --md-shape-corner-medium: 12px;
   --md-shape-corner-large: 16px;

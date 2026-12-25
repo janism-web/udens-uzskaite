@@ -1,10 +1,14 @@
-const CACHE_NAME = 'udens-uzskaite-v4';
-const ASSETS = [
+const CACHE_NAME = 'udens-uzskaite-v5';
+
+const CORE_REL_PATHS = [
   './',
   './index.html',
   './style.css',
   './app.js',
-  './manifest.json',
+  './manifest.json'
+];
+
+const ICON_REL_PATHS = [
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-192.png',
@@ -13,9 +17,18 @@ const ASSETS = [
   './favicon-32x32.png'
 ];
 
+const ALL_REL_PATHS = CORE_REL_PATHS.concat(ICON_REL_PATHS);
+
+function getAllowedMaps() {
+  const scope = self.registration.scope;
+  const coreSet = new Set(CORE_REL_PATHS.map((p) => new URL(p, scope).href));
+  const iconSet = new Set(ICON_REL_PATHS.map((p) => new URL(p, scope).href));
+  return { coreSet, iconSet };
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ALL_REL_PATHS))
   );
   self.skipWaiting();
 });
@@ -32,38 +45,51 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
-  const url = new URL(event.request.url);
-  const isSameOrigin = url.origin === self.location.origin;
-  const isFreshPriority = event.request.mode === 'navigate' ||
-    (isSameOrigin && (url.pathname.endsWith('/manifest.json') || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')));
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin) return;
 
-  if (isFreshPriority) {
+  // Strip query/hash when checking strict allowlist
+  const cleanHref = reqUrl.origin + reqUrl.pathname;
+  const { coreSet, iconSet } = getAllowedMaps();
+
+  const isNavigation = event.request.mode === 'navigate';
+  const isCore = coreSet.has(cleanHref);
+  const isIcon = iconSet.has(cleanHref);
+
+  // Ignore any request outside our strict application allowlist
+  if (!isNavigation && !isCore && !isIcon) return;
+
+  // Unified Network-First for HTML, CSS, JS, and Manifest to prevent version skew
+  if (isNavigation || isCore) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && response.type === 'basic') {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(cleanHref, clone));
           }
           return response;
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+        .catch(() =>
+          caches.match(cleanHref).then((cached) => cached || caches.match(new URL('./index.html', self.registration.scope).href))
+        )
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
+  // Cache-First for allowlisted static icons
+  if (isIcon) {
+    event.respondWith(
+      caches.match(cleanHref).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(cleanHref, clone));
           }
           return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
+        });
+      })
+    );
+  }
 });

@@ -1,14 +1,16 @@
-# Ūdens Uzskaite (PWA v4 — Pilns Material Design 3 + UX uzlabojumi)
+# Ūdens Uzskaite (PWA v5 — Pilna M3, UX un Drošības versija)
 
-Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar mobilajām ierīcēm pielāgotu Material Design 3 saskarni un pilnu lietojamības (UX) komplektu:
+Aukstā ūdens skaitītāja rādījumu uzskaites lietotne ar mobilajām ierīcēm pielāgotu Material Design 3 saskarni, UX aizsardzību pret kļūdām un pastiprinātu kliento puses drošību:
 
-- **Kopsavilkums pēc saglabāšanas + 1 pieskāriena kopēšana:** Uzreiz pēc saglabāšanas redzams mēneša patēriņš, summa un poga rādījuma nokopēšanai iesniegšanai apsaimniekotājam.
-- **Īsts labošanas režīms:** Var labot gan skaitli, gan datumu esošam ierakstam (bez dublikātu radīšanas) ar skaidru *Atcelt* pogu un aizsardzību pret nejaušu esoša datuma pārrakstīšanu.
-- **Kļūdu slazds netipiskam patēriņam:** Brīdina un prasa apstiprinājumu, ja patēriņš ir `0 m³` vai neparasti liels (aizsardzība pret pārrakstīšanos).
-- **Mērogojams grafiks (`12 mēn.` / `Visi`):** Ērta pārslēgšanās un šķirstīšana (`‹` `›`), lai stabiņi un mēnešu nosaukumi nekad nepārklātos arī pēc vairāku gadu lietošanas.
-- **Dublēšana un kalendāra atgādinājums:** Augšējās joslas zvaniņa un `⋮` izvēlnēs pieejams `.ics` atgādinājums 27. datumam, `.json` dublējuma saglabāšana/atjaunošana un `.csv` eksports.
+## Drošības un arhitektūras uzlabojumi (`v5`)
+- **Pilnīga pašpietiekamība (Zero-External-Network):** Noņemtas visas ārējās tīkla atkarības (Google Fonts aizstāti ar ierīces sistēmas `Roboto` / `system-ui` fontu).
+- **Maksimāli stingra CSP politika:** `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none';`.
+- **Aizsargāts JSON imports:** Faila apjoma limits (`256 KB`), ierakstu limits (`600`), reāla kalendāra datuma pārbaude, dublikātu filtrēšana, rādījumu augošās secības validācija, pirms-importa apstiprinājuma dialogs un iespēja atcelt (*Atcelt / Undo*).
+- **Balto sarakstu (*Allowlist*) Service Worker (`v5`):** Kešo tikai atļautos lietotnes failus savas mapes ietvaros un izmanto vienotu *Network-First* stratēģiju visiem kodola failiem (`index.html`, `style.css`, `app.js`, `manifest.json`), novēršot versiju nesakritību.
+- **Pastāvīgā krātuve (`navigator.storage.persist()`):** Palūdz operētājsistēmai aizsargāt lokālos datus pret automātisku pārlūka tīrīšanu starp ikmēneša 27. datuma lietošanas reizēm.
+- **CSV formulu aizsardzība:** Ekranē potenciālos formulu simbolus (`=`, `+`, `-`, `@`), eksportējot uz Excel.
 
 ## Atjaunināšana GitHub Pages
 
-1. Augšupielādējiet (aizstājiet) visus šī arhīva failus sava GitHub repozitorija saknes mapē (`/`).
-2. Sagaidiet ~1 minūti, kamēr GitHub Pages publicē izmaiņas, un atsvaidziniet lietotni tālrunī.
+1. Augšupielādējiet (aizstājiet) visus 12 šī arhīva failus sava GitHub repozitorija saknes mapē (`/`).
+2. Sagaidiet ~1 minūti, kamēr GitHub Pages pabeidz publicēšanu, un pārlādējiet lietotni tālrunī.
